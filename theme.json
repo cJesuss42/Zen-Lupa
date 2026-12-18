@@ -1,0 +1,14 @@
+{
+  "id": "01a28756-c399-7bab-b3d2-922327634446",
+  "name": "Zen Lupa",
+  "description": "Preview, zoom, and rotate images with a double tap of Ctrl. Requires the JavaScript companion.",
+  "homepage": "https://github.com/cJesuss42/Zen-Lupa",
+  "style": "https://raw.githubusercontent.com/cJesuss42/Zen-Lupa/main/chrome.css",
+  "readme": "https://raw.githubusercontent.com/cJesuss42/Zen-Lupa/main/README.md",
+  "image": "https://raw.githubusercontent.com/cJesuss42/Zen-Lupa/main/image.png",
+  "author": "cJesuss42",
+  "version": "1.2.0",
+  "tags": ["images", "preview", "zoom", "accessibility"],
+  "createdAt": "2026-12-18",
+  "updatedAt": "2026-12-18"
+}

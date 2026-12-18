@@ -1,0 +1,6 @@
+/* Zen Lupa — 1.2.0 */
+@-moz-document url("chrome://browser/content/browser.xhtml") {
+  :root {
+    --zen-lupa-enabled: 1;
+  }
+}
