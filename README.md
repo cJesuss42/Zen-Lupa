@@ -6,12 +6,13 @@ Preview any supported web image in [Zen Browser](https://zen-browser.app/) by ho
 
 ## Features
 
-- Double-tap **Ctrl** over an image to open an enlarged preview.
+- Double-tap **Ctrl** over an image to open an enlarged preview, even when the address bar has keyboard focus.
 - Zoom with the mouse wheel, **+** or **−**. Use **1** for actual size and **0** to fit the image.
 - Drag to pan and press **R** to rotate by 90 degrees. Press **Esc** to close.
 - View the image description, pixel dimensions, and current zoom percentage.
 - Right-click the preview to open Zen's native image actions, including saving and copying.
 - The viewer tries the higher-resolution sources offered by the page. Zoom and rotation preserve the loaded source without recompressing it.
+- If a site blocks additional image requests, the viewer can use an already loaded image and restore it to its original position when closed.
 
 ## Installation
 
@@ -24,13 +25,13 @@ Zen Lupa consists of a CSS component controlled through Zen Mods and a JavaScrip
 5. In the profile's `zen-themes.json`, add an entry keyed by `01a28756-c399-7bab-b3d2-922327634446` with the contents of [theme.json](theme.json), adding `"enabled": true`. Preserve any existing entries. If the file is absent, create a JSON object containing the new entry.
 6. Start Zen. Open **Settings → Zen Mods** and switch Zen Lupa on. If it already appears enabled, switch it off and back on once to rebuild the native mod stylesheet. The home button opens this repository. The mod switch controls activation of the image viewer.
 
-### Upgrading from Zen Lupa 1.1
+### Updating Zen Lupa
 
-Replace the existing `ZenLupa.sys.mjs` file and `ZenLupa` folder with the release's files, then complete the CSS and registry steps above. Restart Zen to load the new script.
+Copy the release's `ZenLupa.sys.mjs` and `ZenLupa` folder over the existing files while Zen is closed. Update the CSS, README and registry entry using the new release. Start Zen and switch the mod off and back on once to rebuild its stylesheet.
 
 ## Compatibility and privacy
 
-Tested with Zen Browser 1.26b on Windows. Supports HTTP, HTTPS, and local HTML documents, image elements, CSS background images, responsive image sources, and images within frames. Available image quality depends on the sources provided by each page.
+Tested with Zen Browser 1.27b on Windows. Supports HTTP, HTTPS, and local HTML documents, image elements, responsive image sources, layered CSS backgrounds, SVG images, origin-clean canvases, and images within frames. Available image quality depends on the sources provided by each page. Canvas previews require the page to permit pixel access, and vector previews depend on embedded resources.
 
 Image data and descriptions are processed within the browser. Zen Lupa loads image sources only when opening a preview and uses no independent external service or analytics.
 

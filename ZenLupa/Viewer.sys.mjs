@@ -60,6 +60,17 @@ const CSS = `
     button { padding: 4px 7px; }
     .footer { padding: 10px; flex-wrap: wrap; }
   }
+  @media (max-height: 300px) {
+    dialog { width: 98vw; height: 98vh; border-radius: 8px; }
+    .topbar { padding: 3px 5px; }
+    .title { display: none; }
+    .toolbar { flex-wrap: nowrap; gap: 3px; width: 100%; overflow-x: auto; }
+    button { min-height: 25px; padding: 2px 5px; font-size: 11px; }
+    .icon { width: 25px; flex-shrink: 0; }
+    .footer { padding: 3px 5px; font-size: 10px; flex-wrap: nowrap; gap: 5px; }
+    .description { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .metadata { gap: 5px; }
+  }
 `;
 
 const MARKUP = `
@@ -101,6 +112,8 @@ export class ZenLupaViewer {
     this.previousFocus = document.activeElement;
 
     this.host = document.createElement("zen-lupa-viewer");
+    this.host.lang = "en";
+    this.host.translate = false;
     this.shadow = this.host.attachShadow({ mode: "open" });
     const stylesheet = new CSSStyleSheet();
     stylesheet.replaceSync(CSS);
@@ -180,16 +193,7 @@ export class ZenLupaViewer {
       if (this.currentSource !== this.source.fallback && this.source.width && this.source.height &&
         width * height < this.source.width * this.source.height) return this.loadNextSource();
 
-      this.width = width;
-      this.height = height;
-      this.loaded = true;
-      this.image.hidden = false;
-      this.status.hidden = true;
-      this.image.style.width = `${width}px`;
-      this.image.style.height = `${height}px`;
-      this.dimensionLabel.textContent = `${width.toLocaleString("en-US")} × ${height.toLocaleString("en-US")} px`;
-      this.controls.forEach(button => button.disabled = false);
-      this.fit();
+      this.showImage();
     });
     this.image.addEventListener("error", () => this.loadNextSource());
   }
@@ -198,10 +202,71 @@ export class ZenLupaViewer {
     this.currentSource = this.source.sources[this.sourceIndex++];
     if (this.currentSource) {
       this.image.src = this.currentSource;
-    } else {
-      this.status.hidden = false;
-      this.status.textContent = "Could not load this image. Close the preview to continue browsing.";
+    } else if (!this.reuseOriginalImage()) {
+      this.showLoadError();
     }
+  }
+
+  showImage() {
+    const { naturalWidth: width, naturalHeight: height } = this.image;
+    this.width = width;
+    this.height = height;
+    this.loaded = true;
+    this.image.hidden = false;
+    this.status.hidden = true;
+    this.image.style.width = `${width}px`;
+    this.image.style.height = `${height}px`;
+    this.dimensionLabel.textContent = `${width.toLocaleString("en-US")} × ${height.toLocaleString("en-US")} px`;
+    this.controls.forEach(button => button.disabled = false);
+    this.fit();
+  }
+
+  showLoadError() {
+    this.loaded = false;
+    this.controls.forEach(button => button.disabled = true);
+    this.status.hidden = false;
+    this.status.textContent = "Could not load this image. Close the preview to continue browsing.";
+  }
+
+  // Some image documents forbid new image requests via their content policy.
+  // Move the already loaded element within the same document and restore it on close.
+  reuseOriginalImage() {
+    const original = this.source.originalImage;
+    if (!original?.isConnected || !original.complete || !original.naturalWidth || !original.naturalHeight) return false;
+
+    const marker = original.ownerDocument.createComment("Zen Lupa image position");
+    const attributes = new Map(["style", "hidden", "draggable", "tabindex"].map(name => [name, original.getAttribute(name)]));
+    const onError = () => {
+      this.restoreOriginalImage();
+      this.showLoadError();
+    };
+    original.before(marker);
+    this.originalState = { element: original, marker, attributes, onError };
+    this.image.replaceWith(original);
+    this.image = original;
+    original.removeAttribute("style");
+    original.draggable = false;
+    original.tabIndex = 0;
+    if (!original.naturalWidth || !original.naturalHeight) {
+      this.restoreOriginalImage();
+      return false;
+    }
+    original.addEventListener("error", onError, { once: true });
+    this.showImage();
+    return true;
+  }
+
+  restoreOriginalImage() {
+    if (!this.originalState) return;
+    const { element, marker, attributes, onError } = this.originalState;
+    this.originalState = null;
+    element.removeEventListener("error", onError);
+    for (const [name, value] of attributes) {
+      if (value === null) element.removeAttribute(name);
+      else element.setAttribute(name, value);
+    }
+    if (marker.parentNode && this.stage.contains(element)) marker.replaceWith(element);
+    else marker.remove();
   }
 
   dimensions() {
@@ -283,6 +348,7 @@ export class ZenLupaViewer {
     if (this.destroyed) return;
     this.destroyed = true;
     this.resizeObserver?.disconnect();
+    this.restoreOriginalImage();
     this.host.remove();
     if (this.previousFocus?.isConnected) this.previousFocus.focus({ preventScroll: true });
     this.onClose();

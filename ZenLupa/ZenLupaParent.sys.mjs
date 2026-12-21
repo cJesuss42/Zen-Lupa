@@ -1,6 +1,5 @@
 const lastSearch = new WeakMap();
 const openViewers = new Set();
-const modId = "01a28756-c399-7bab-b3d2-922327634446";
 
 function isEnabled(browser) {
   const win = browser?.ownerDocument?.defaultView;
@@ -25,47 +24,54 @@ async function onModsChanged() {
     return;
   }
   if (!openViewers.size) return;
-  let entry;
+  let enabled = false;
   try {
     const mods = await IOUtils.readJSON(PathUtils.join(PathUtils.profileDir, "zen-themes.json"));
-    entry = mods[modId];
+    enabled = Object.values(mods).some(mod => mod?.name === "Zen Lupa" && mod.enabled !== false);
   } catch {}
-  if (sequence === changeSequence && (!entry || entry.enabled === false)) closeViewers();
+  if (sequence === changeSequence && !enabled) closeViewers();
 }
 
 Services.prefs.addObserver("zen.mods.updated-value-observer", onModsChanged);
 Services.prefs.addObserver("zen.themes.disable-all", onModsChanged);
 
+export async function openHoveredInBrowser(browser, origin = null) {
+  if (!browser?.docShellIsActive || !isEnabled(browser)) return;
+  const top = browser.browsingContext;
+  if (!top) return;
+  const now = Date.now();
+  if (now - (lastSearch.get(top) ?? -Infinity) < 250) return;
+  lastSearch.set(top, now);
+
+  // Prefer the frame that received the gesture, then the deepest frames.
+  const frames = [...top.getAllBrowsingContextsInSubtree()].reverse();
+  if (origin) {
+    const index = frames.indexOf(origin);
+    if (index !== -1) frames.splice(index, 1);
+    frames.unshift(origin);
+  }
+  for (const frame of frames) {
+    if (!isEnabled(browser)) return;
+    try {
+      const actor = frame.currentWindowGlobal?.getActor("ZenLupa");
+      if (await actor?.sendQuery("ZenLupa:OpenHoveredFrame", { requireHover: !origin })) {
+        if (isEnabled(browser)) openViewers.add(actor);
+        else actor.sendAsyncMessage("ZenLupa:CloseViewer");
+        return;
+      }
+    } catch {
+      // A frame may navigate, close, or display an internal Zen page.
+    }
+  }
+}
+
 export class ZenLupaParent extends JSWindowActorParent {
-  async receiveMessage({ name }) {
+  receiveMessage({ name }) {
     if (name === "ZenLupa:ViewerClosed") {
       openViewers.delete(this);
-      return;
-    }
-    if (name !== "ZenLupa:FindHoveredFrame") return;
-
-    const origin = this.browsingContext;
-    const top = origin.top;
-    const browser = top.embedderElement;
-    if (!browser?.docShellIsActive || !isEnabled(browser)) return;
-    const now = Date.now();
-    if (now - (lastSearch.get(top) ?? -Infinity) < 250) return;
-    lastSearch.set(top, now);
-
-    // Check the originating frame first, then the deepest frames of this tab.
-    const frames = [origin, ...[...top.getAllBrowsingContextsInSubtree()].reverse().filter(frame => frame !== origin)];
-    for (const frame of frames) {
-      if (!isEnabled(browser)) return;
-      try {
-        const actor = frame.currentWindowGlobal?.getActor("ZenLupa");
-        if (await actor?.sendQuery("ZenLupa:OpenHoveredFrame")) {
-          if (isEnabled(browser)) openViewers.add(actor);
-          else actor.sendAsyncMessage("ZenLupa:CloseViewer");
-          return;
-        }
-      } catch {
-        // A frame may navigate, close, or display an internal Zen page.
-      }
+    } else if (name === "ZenLupa:FindHoveredFrame") {
+      const origin = this.browsingContext;
+      return openHoveredInBrowser(origin.top.embedderElement, origin);
     }
   }
 
